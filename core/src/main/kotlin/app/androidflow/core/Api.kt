@@ -197,6 +197,7 @@ data class Settings(
     val bubbleYFraction: Float = 0.6f,
     val bubbleSizeDp: Int = 56,
     val holdToTalk: Boolean = false,
+    val maxRecordingMinutes: Int = 5,
     val haptics: Boolean = true,
     val sounds: Boolean = false,
     val keepWarmMinutes: Int = 3,
