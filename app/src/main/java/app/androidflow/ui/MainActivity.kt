@@ -54,6 +54,7 @@ private val tabs = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        runCatching { app.androidflow.service.Dictation.pruneHistory() }
         enableEdgeToEdge()
         setContent { AndroidFlowTheme { AppRoot() } }
     }

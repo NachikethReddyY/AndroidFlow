@@ -1,0 +1,9 @@
+<resources>
+    <string name="svc_channel_name">Dictation</string>
+    <string name="svc_listening">Listening…</string>
+    <string name="svc_stopping_in">Listening… stopping in %1$d s</string>
+    <string name="svc_stop">Stop</string>
+    <string name="svc_cancel">Cancel</string>
+    <string name="svc_tile_off">Tap to dictate</string>
+    <string name="svc_tile_on">Listening…</string>
+</resources>
