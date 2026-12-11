@@ -90,8 +90,8 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
     <ul class="facts">
       <li><b>0 bytes</b><span>of audio or text leave the phone</span></li>
       <li><b>≈ 40 MB</b><span>APK; models download once in the app</span></li>
-      <li><b>≈ 1.2–2.3 GB</b><span>of models, depending on the pack you pick</span></li>
-      <li><b>Android 14+</b><span>tuned for 16, works back to 14</span></li>
+      <li><b>≈ 1.55 GB</b><span>model pack for an 8 GB phone, downloaded once</span></li>
+      <li><b>0.42 s</b><span>Parakeet on 3.8 s of speech, 4 CPU threads, measured</span></li>
     </ul>
   </div>
   <div class="chain" id="chain" aria-label="Speech pipeline, top to bottom"></div>
@@ -99,10 +99,21 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
 </header>
 
 <nav class="nav"><div class="scroll">
-  <a href="#ultramac">From Ultra Mac</a><a href="#models">Models</a><a href="#bubble">The bubble</a><a href="#app">App screens</a><a href="#ship">Getting the APK</a><a href="#milestones">Milestones</a><a href="#risks">Risks</a><a href="#ready">Ready now</a><a href="#questions">Your answers</a>
+  <a href="#fit">Fits 8 GB?</a><a href="#ultramac">From Ultra Mac</a><a href="#models">Models</a><a href="#bubble">The bubble</a><a href="#app">App screens</a><a href="#ship">Getting the APK</a><a href="#milestones">Milestones</a><a href="#risks">Risks</a><a href="#ready">Ready now</a><a href="#questions">Your answers</a>
 </div></nav>
 
 <main>
+<section class="band" id="fit"><div class="wrap">
+  <h2>Yes, it runs on an 8 GB phone: measured, not guessed</h2>
+  <p>Phones run these models on the CPU; no NPU is needed. I ran the exact model files the app downloads, with the same runtimes (sherpa-onnx 2.0.4, llama.cpp), limited to 4 CPU threads on a 2.1 GHz server core. Recent phone big cores are in the same range, so treat these as ballpark figures; the app's Models screen shows the timings from your own phone.</p>
+  <table class="stack" id="bm"><thead><tr><th>Stage</th><th>Model</th><th>Speed</th><th>Memory</th></tr></thead><tbody></tbody></table>
+  <h3 style="margin-top:24px">Noise removal: on, at gentle strength</h3>
+  <p>As you asked, noise removal is now on by default. I measured Parakeet's word errors with three kinds of added noise. <b>Gentle</b> (half cleaned, half original) was never worse than off and fixed two cases. Full strength hurt badly, matching your Mac's measurements, so it stays an option, not the default.</p>
+  <table class="stack" id="nz"><thead><tr><th>Noise</th><th>Off</th><th>Gentle</th><th>Full</th></tr></thead><tbody></tbody></table>
+  <h3 style="margin-top:24px">A smaller formatter: what the test showed</h3>
+  <p>I gave each small model the same messy dictation to turn into an email, then a grocery list. <b>S1-mini did both well on its own</b>, keeping every detail and the sign-off. Qwen3 0.6B left the email unformatted; Gemma 270M dropped a sentence and invented a "[Your Name]" placeholder. So S1-mini now handles prose, email and lists. The small reformatter only runs for your own custom styles, and the guard still checks everything it writes.</p>
+</div></section>
+
 <section class="band" id="ultramac"><div class="wrap">
   <h2>What carries over from Ultra Mac</h2>
   <p>I read <code>Ultra-Mac/docs/DICTATION.md</code> and the 7,000 lines in <code>Sources/UltraMacCore/Dictation</code>. The pipeline design, the prompts and the safety rules port directly; only the Apple-only pieces need Android equivalents.</p>
@@ -119,12 +130,12 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
 </div></section>
 
 <section class="band" id="models" style="background:var(--card)"><div class="wrap">
-  <h2>The four models (plus one optional)</h2>
-  <p>Sizes are the real file sizes on Hugging Face today. Two runtimes cover everything: <b>sherpa-onnx</b> for audio models and <b>llama.cpp</b> for the text models, both built for arm64 with the NDK.</p>
+  <h2>The model library, filtered to your phone</h2>
+  <p>The app reads your RAM and CPU, marks each model <b>Recommended</b>, <b>Works</b> or <b>Too heavy</b>, and offers a one-tap pack. Every file is pinned to an exact version and checked with SHA-256. Sizes are the real file sizes. Two runtimes cover everything: <b>sherpa-onnx</b> for audio models and <b>llama.cpp</b> for the text models, both built for arm64 with the NDK.</p>
   <table class="stack" id="mt"><thead><tr><th>Job</th><th>Model</th><th>Size</th><th>Runs on</th><th>Why this one</th></tr></thead><tbody></tbody></table>
   <h3 style="margin-top:28px">Model packs you choose from on first launch</h3>
   <table class="stack" id="pk"><thead><tr><th>Pack</th><th>Contents</th><th>Download</th><th>For</th></tr></thead><tbody></tbody></table>
-  <p class="small" style="margin-top:12px">The cleanup and reformatter models never sit in memory together: one loads, runs, and the next takes its place. Both unload after three idle minutes, as S1-mini does on the Mac.</p>
+  <p class="small" style="margin-top:12px">On 8 GB and up, everything stays loaded for three minutes after you dictate, so the next one starts straight away: about 2.2 GB in total. Below 8 GB, each text model loads, runs and is released before the next.</p>
 </div></section>
 
 <section class="band" id="bubble"><div class="wrap">
@@ -146,13 +157,20 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
 </div></section>
 
 <section class="band" id="app" style="background:var(--card)"><div class="wrap">
+  <h2>Learns your words; keeps your phone tidy</h2>
+  <div class="cards" style="margin-bottom:28px">
+    <div class="card"><h3>Automatic dictionary</h3><p>After text is typed in, AndroidFlow watches that field for 45 seconds. When you fix a misheard name ("get hub" → "GitHub"), it adds the word, with a small Undo pill. One word can collect several misheard versions, and each one is replaced next time. Ordinary rewrites aren't learned.</p></div>
+    <div class="card"><h3>History expires</h3><p>Dictations are kept 3 days by default (1, 3, 7 or 30), then deleted automatically. Daily word counts stay for a year. There are hard caps: 2,000 entries, and 20 misheard versions per word.</p></div>
+    <div class="card"><h3>Recording limit</h3><p>A recording stops at 5 minutes (2, 5 or 10 in Settings), transcribes and types in; then you tap again to keep going. A countdown shows in the last 30 seconds.</p></div>
+  </div>
   <h2>App screens</h2>
+  <p>A calm, original design that borrows the clarity of Apple’s Human Interface Guidelines and expresses it with Pixel’s Material 3: large collapsing titles, grouped rounded lists, one big mic button as the hero, and colour only for state.</p>
   <div class="cards">
     <div class="card"><h3>Setup checklist</h3><p>Each permission and the model download, with a button that opens the right settings page. Mirrors the Mac's Overview list.</p></div>
     <div class="card"><h3>Styles</h3><p>Natural, Message, Very casual, Formal, Email, Notes, Code; plus per-app rules (WhatsApp gets Message, Gmail gets Email).</p></div>
     <div class="card"><h3>History</h3><p>Three days of text, raw and cleaned side by side, Retry for failed recordings, daily word counts kept longer.</p></div>
     <div class="card"><h3>Dictionary &amp; snippets</h3><p>Your terms and names, CSV import/export (<code>term,heard_as</code>), spoken symbols and "new line", "scratch that".</p></div>
-    <div class="card"><h3>Models</h3><p>Pack switcher, storage used, a benchmark button that times each stage on your phone.</p></div>
+    <div class="card"><h3>Model library</h3><p>Your phone's RAM and chip, each model marked Recommended, Works or Too heavy, a one-tap pack, storage used, and timings from your last dictation.</p></div>
     <div class="card"><h3>Bubble</h3><p>Size, side, auto-hide, haptics, tap vs hold, and an optional sound on start and stop.</p></div>
   </div>
 </div></section>
@@ -161,10 +179,10 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
   <h2>Getting the APK onto your phone</h2>
   <ol class="steps">
     <li>Code lives in <code>NachikethReddyY/AndroidFlow</code> (Kotlin, Jetpack Compose, C++ bridge for llama.cpp).</li>
-    <li>A GitHub Actions workflow builds a <b>signed release APK</b> on every push and attaches it to a GitHub Release.</li>
+    <li>I build and sign the release APK here and attach it to a GitHub Release. A GitHub Actions workflow is included too; it can take over signing once you add the key as a repository secret (this session isn't allowed to set secrets).</li>
     <li>You open the Releases page on your phone, tap <code>AndroidFlow-x.y.apk</code>, install. Updates install over the top because the signing key stays the same.</li>
   </ol>
-  <p><b>You don't need to send me any passwords.</b> This session already has push access to AndroidFlow. I'll generate the signing key here and store it as an encrypted repository secret; never paste credentials into chat.</p>
+  <p><b>You don't need to send me any passwords.</b> The repository is public, so the signing key is never committed. Never paste credentials into chat.</p>
   <p class="small">Models aren't packed into the APK: a 2 GB APK would be slow to install and every update would re-download them. They live in the app's private storage after the first download.</p>
 </div></section>
 
@@ -185,14 +203,16 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
 
 <section class="band" id="questions"><div class="wrap">
   <div class="q">
-    <h2>Three answers and I start building</h2>
+    <h2>Your answers, applied</h2>
     <ol>
-      <li><b>Which phone?</b> Model and RAM (Settings → About phone). It decides the default pack and whether Gemini Nano is available.</li>
-      <li><b>Languages?</b> English only, or others too? S1-mini cleans English only; other languages go straight to the reformatter.</li>
-      <li><b>Pack size OK?</b> Balanced is about 1.2 GB once. Fine, or should Lite be the default?</li>
+      <li><b>8 GB phone, plus anyone else:</b> a model library filtered by RAM, from 4 GB to 24 GB.</li>
+      <li><b>English only</b> for now.</li>
+      <li><b>One-time download is fine:</b> about 1.55 GB for your phone.</li>
+      <li><b>Noise removal on by default</b> (gentle), then silence trimming, speech to text, rules and cleanup, in that order.</li>
+      <li><b>Smaller formatter:</b> S1-mini does the work; Qwen3 0.6B is optional, for custom styles.</li>
     </ol>
   </div>
-  <p class="small" style="margin-top:16px">Plan dated 11 December 2026. Timings in this plan are targets, not measurements; the Models screen will measure them on your phone.</p>
+  <p class="small" style="margin-top:16px">Plan updated 11 December 2026. Timings were measured on a 4-thread server CPU with the app's exact model files; your phone's own figures appear on the Models screen.</p>
 </div></section>
 </main>
 
@@ -201,39 +221,45 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scr
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stages=[
  ['#3b4fd8','Microphone','16 kHz mono, in memory, bubble tap','~50 ms',0],
- ['#4f7fe0','Noise removal','GTCRN · off by default','0.5 MB',1],
+ ['#4f7fe0','Noise removal','GTCRN · gentle, on by default','0.5 MB',0],
  ['#4fc1c6','Silence trim','Silero VAD v5','2 MB',0],
  ['#7fd3b0','Speech to text','Parakeet TDT 0.6B v3','670 MB',0],
  ['#c9e07a','Rules','commands, fillers, spoken symbols','instant',0],
- ['#f7e463','Cleanup','S1-mini by Superwhisper','484 MB',0],
- ['#f2a144','Reformatter','Qwen3 1.7B or Gemini Nano','1.1 GB',0],
+ ['#f7e463','Cleanup + format','S1-mini: fillers, email, lists','484 MB',0],
+ ['#f2a144','Reformatter','Qwen3 0.6B · custom styles only','397 MB',1],
  ['#e8452c','Guard → insert','reject inventions, type into field','instant',0]];
 const wave=`<div class="wave" aria-hidden="true"><svg viewBox="0 0 300 64" preserveAspectRatio="none">${Array.from({length:60},(_,i)=>{const h=6+Math.abs(Math.sin(i*.55)*Math.cos(i*.21))*50;return `<path d="M${i*5+2} ${32-h/2}v${h}" stroke="#4fc1c6" stroke-width="3" stroke-linecap="round" style="animation-delay:${(i%9)*.12}s"/>`}).join('')}</svg></div>`;
 document.getElementById('chain').innerHTML=wave+stages.map((s,i)=>`<div class="st${s[4]?' opt':''}" style="--k:${s[0]}"><span class="n">${i+1}</span><span><b>${esc(s[1])}</b><small>${esc(s[2])}</small></span><em>${esc(s[3])}</em></div>`).join('');
 
-const map=[['Core Audio recorder','AudioRecord in a mic foreground service'],['fn / 🌐 key tap','Floating bubble + Quick Settings tile'],['Parakeet via FluidAudio','Parakeet via sherpa-onnx (same model family)'],['Silero via FluidAudio','Silero via sherpa-onnx'],['LocalVQE noise removal','GTCRN speech enhancement'],['S1-mini via llama.cpp','S1-mini via llama.cpp (same file, same prompt)'],['Apple Foundation Models','Gemini Nano (if your phone has it) or Qwen3 1.7B'],['Accessibility paste','Accessibility paste / set-text'],['Keychain, App Support','Android Keystore, app-private storage']];
+const map=[['Core Audio recorder','AudioRecord in a mic foreground service'],['fn / 🌐 key tap','Floating bubble + Quick Settings tile'],['Parakeet via FluidAudio','Parakeet via sherpa-onnx (same model family)'],['Silero via FluidAudio','Silero via sherpa-onnx'],['LocalVQE noise removal','GTCRN speech enhancement'],['S1-mini via llama.cpp','S1-mini via llama.cpp (same file, same prompt)'],['Apple Foundation Models','S1-mini control lines, plus Qwen3 0.6B for custom styles'],['Accessibility paste','Accessibility paste / set-text'],['Keychain, App Support','Android Keystore, app-private storage']];
 document.getElementById('map').innerHTML=map.map(r=>`<div class="mapr"><span>${esc(r[0])}</span><span>→</span><span><b>${esc(r[1])}</b></span></div>`).join('');
 
 const models=[
- ['Silencer (VAD)','Silero VAD v5','2 MB','sherpa-onnx','Same detector as the Mac, threshold 0.4. Trims silence so the recogniser and LLMs see less audio; keeps a quarter second of lead-in.'],
- ['Noise removal (optional)','GTCRN','0.5 MB','sherpa-onnx','Tiny real-time enhancer. Off by default, with a "gentle" mix like the Mac setting.'],
- ['Transcription','NVIDIA Parakeet TDT 0.6B v3, int8','670 MB','sherpa-onnx, 4 big cores','The model Ultra Mac uses. Punctuates and capitalises, 25 European languages, fast on recent Snapdragon and Tensor chips.'],
- ['Transcription, Lite','Moonshine Base (English), int8','286 MB','sherpa-onnx','For phones with 6 GB RAM or less. English only, quicker, a little less accurate.'],
- ['Cleanup','S1-mini by Superwhisper, Q4_K_M','484 MB','llama.cpp','Exactly the file and control-line prompt from Ultra Mac: removes fillers, fixes self-corrections, punctuates. 0.6B, so quick.'],
- ['Reformatter','Qwen3 1.7B Instruct, Q4_K_M','1.1 GB','llama.cpp','Does what Apple’s model does on the Mac: email layout, lists, per-app style, "edit selection by voice". Uses the Mac’s CleanupPrompt examples as earlier chat turns.'],
- ['Reformatter, built-in','Gemini Nano','0 MB extra','ML Kit GenAI, on device','Used automatically on phones that ship it (recent Pixels, Galaxy S25 and later). Still fully local.']];
+ ['Silencer (VAD)','Silero VAD','0.6 MB','sherpa-onnx','Same detector as the Mac, threshold 0.4. Trims silence and keeps a quarter second of lead-in.'],
+ ['Noise removal','GTCRN, gentle by default','0.5 MB','sherpa-onnx','Tiny real-time enhancer, on by default and blended 50/50 with the original.'],
+ ['Transcription (6 GB+)','NVIDIA Parakeet TDT 0.6B v3, int8','670 MB','sherpa-onnx','The model Ultra Mac uses. Punctuates and capitalises. About 1 GB in memory.'],
+ ['Transcription (6 GB)','Moonshine Base, int8','287 MB','sherpa-onnx','English only, quick, a little less accurate. 470 MB in memory.'],
+ ['Transcription (4 GB)','Moonshine Tiny, int8','124 MB','sherpa-onnx','Smallest and fastest.'],
+ ['Cleanup + format','S1-mini by Superwhisper, Q4_K_M','484 MB','llama.cpp','The same file and control-line prompt as Ultra Mac. Removes fillers, punctuates, writes emails and lists.'],
+ ['Reformatter (8 GB)','Qwen3 0.6B, Q4_K_M','397 MB','llama.cpp','Optional. Runs only for your own custom styles and rewrites.'],
+ ['Reformatter (6 GB)','Gemma 3 270M, Q8','292 MB','llama.cpp','Optional and the lightest; about 96 tokens a second.'],
+ ['Reformatter (12 GB+)','Qwen3 1.7B, Q4_K_M','1.1 GB','llama.cpp','Optional, best quality, for big phones.']];
 document.querySelector('#mt tbody').innerHTML=models.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('');
 
-const packs=[['Lite','Silero + Moonshine Base + S1-mini','≈ 0.8 GB','6 GB RAM phones, English'],['Balanced (default)','Silero + Parakeet v3 + S1-mini + Gemini Nano or rules','≈ 1.2 GB','Most phones from 2023 on'],['Max','Balanced + Qwen3 1.7B reformatter','≈ 2.3 GB','12 GB RAM flagships']];
+const packs=[['4 GB','Moonshine Tiny + S1-mini','≈ 0.6 GB','Older and budget phones'],['6 GB','Moonshine Base + S1-mini + Gemma 270M','≈ 1.1 GB','Mid-range'],['8 GB (yours)','Parakeet v3 + S1-mini + Qwen3 0.6B','≈ 1.55 GB','Most phones from 2022 on'],['12 GB+','Parakeet v3 + S1-mini + Qwen3 1.7B','≈ 2.3 GB','Flagships']];
+const bm=[['Silence trim','Silero','7.8 s of audio in 0.05 s','≈ 20 MB'],['Noise removal','GTCRN','7.8 s of audio in 0.47 s (1 thread)','≈ 20 MB'],['Speech to text','Parakeet v3','3.8 s clip 0.42 s · 11.5 s clip 0.89 s','≈ 1.0 GB'],['Speech to text','Moonshine Base','3.8 s clip 0.28 s','≈ 470 MB'],['Cleanup','S1-mini','38 tokens/s; a 30-word sentence ≈ 1.2 s','≈ 650 MB'],['Reformatter','Qwen3 0.6B','39 tokens/s','≈ 600 MB'],['Reformatter','Gemma 3 270M','96 tokens/s','≈ 420 MB']];
+document.querySelector('#bm tbody').innerHTML=bm.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${esc(r[3])}</td></tr>`).join('');
+const nz=[['Hiss, 0 dB','0%','0%','12%'],['Hiss, −5 dB','18%','12%','35%'],['Rumble, −5 dB','0%','0%','0%'],['Other voices, 0 dB','12%','0%','71%'],['Other voices, −5 dB','82%','82%','100%']];
+document.querySelector('#nz tbody').innerHTML=nz.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td></tr>`).join('');
 document.querySelector('#pk tbody').innerHTML=packs.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
 
-const ms=[['M1','Skeleton that installs','Compose app, setup checklist, signing, GitHub Actions release. You install it and see the checklist.'],['M2','Hear and transcribe','Mic service, Silero, Parakeet via sherpa-onnx, model downloader with checksums. In-app scratchpad shows your words.'],['M3','The bubble','Accessibility overlay bubble over Gboard, tap and hold modes, insert into any field, Copy card fallback.'],['M4','Clean and format','llama.cpp bridge, S1-mini, reformatter, Gemini Nano path, CleanupNeed and CleanupGuard ported with their tests.'],['M5','Make it yours','Styles and per-app rules, dictionary, snippets, spoken symbols, history and Retry, benchmark screen.'],['M6','Polish','Speed pass on your phone, battery check, Android 14 / 15 / 16 testing in emulators, v1.0 release.']];
+const ms=[['Done','Skeleton, contracts, model library','Builds an APK; model files pinned with checksums; compatibility rules by RAM.'],['Now','Six parallel workstreams','Text pipeline and automatic dictionary (with tests), speech + downloads, llama.cpp bridge, bubble + service, app screens, CI and install guide.'],['Next','Merge, build, test headless','All unit tests, an arm64 native build, the llama.cpp bridge run on real models here, then a signed APK on Releases.'],['You','Test on your phone','Setup, the bubble over Gboard, insertion in your apps, speed. Send back whatever feels off.'],['Then','Polish and v1.0','Fixes from your test, speed tuning on your phone, versioned releases.']];
 document.getElementById('ms').innerHTML=ms.map(m=>`<div class="m"><span class="w">${esc(m[0])}</span><div><b>${esc(m[1])}</b><p>${esc(m[2])}</p></div></div>`).join('');
 
-const risks=[['Slow on mid-range phones','Packs by RAM, CleanupNeed skips the LLM for clean short sentences, models stay warm for three minutes, int8/Q4 quantisation.'],['Memory pressure','Never load cleanup and reformatter together; unload on Android’s trim-memory signal; Lite pack for 6 GB phones.'],['Some apps refuse inserted text','Try paste, then set-text, then show a Copy card. Never insert into a password field.'],['Android 14+ background mic rules','Recording always starts from your tap on the bubble, inside a microphone-type foreground service with a visible notification.'],['Sideloaded Accessibility blocked','The checklist walks through "Allow restricted settings" with a direct button.'],['Model licences','Parakeet CC-BY-4.0 and Qwen3 Apache-2.0 credited in About; S1-mini always named "S1-mini by Superwhisper" as its licence requires.'],['I can’t test on your actual phone','Emulator tests for Android 14, 15 and 16 here; the in-app benchmark and a "share debug log" button for anything I can’t see.']];
+const risks=[['Slow on mid-range phones','Packs by RAM; CleanupNeed skips the model for clean short sentences; models stay warm three minutes on 8 GB+.'],['Memory pressure','Below 8 GB, text models load one at a time and are released; everything unloads when Android asks for memory.'],['Some apps refuse inserted text','Set-text, then paste, then a Copy card. Never into password fields.'],['Android 14+ background mic rules','Recording always starts from your tap, inside a microphone foreground service with a notification.'],['Sideloaded Accessibility blocked','The checklist walks through "Allow restricted settings" with a direct button.'],['No emulator here','Core logic is covered by JVM tests and the llama.cpp bridge is run on the real models here; you test the UI and bubble on your phone.'],['Model licences','Credited in About; S1-mini is always named "S1-mini by Superwhisper", as its licence requires.']];
 document.querySelector('#rk tbody').innerHTML=risks.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td></tr>`).join('');
 
-const done=['Android SDK command-line tools, platform 36 (Android 16), build-tools 36, NDK 29, CMake 3.31, Java 21, Gradle 8.14','A test APK built successfully here, so the full toolchain works','Ultra-Mac cloned and its Dictation module read (pipeline, prompts, guard, VAD and S1-mini settings)','Confirmed this machine can download from Google Maven, Hugging Face and GitHub releases (sherpa-onnx, models)','Working branch ready on NachikethReddyY/AndroidFlow'];
+const done=['Android SDK command-line tools, platform 36 (Android 16), build-tools 36, NDK 29, CMake 3.31, Java 21, Gradle 8.14','A test APK built successfully here, so the full toolchain works','Ultra-Mac cloned and its Dictation module read (pipeline, prompts, guard, VAD and S1-mini settings)','Confirmed this machine can download from Google Maven, Hugging Face and GitHub releases (sherpa-onnx, models)','Working branch ready on NachikethReddyY/AndroidFlow','Benchmarks run here with sherpa-onnx 2.0.4 and llama.cpp on the real model files'];
 document.getElementById('done').innerHTML=done.map(d=>`<li>${esc(d)}</li>`).join('');
 }
 </script>

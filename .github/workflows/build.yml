@@ -1,0 +1,131 @@
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Needed for the release step on tags. Pull requests from forks get a read-only token regardless.
+    permissions:
+      contents: write
+    env:
+      # Secrets cannot be used directly in `if:`, so map their presence into an env var first.
+      HAS_SIGNING_KEY: ${{ secrets.ANDROIDFLOW_KEYSTORE_BASE64 != '' }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache sherpa-onnx AAR and native build outputs
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party
+            app/.cxx
+          key: androidflow-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties', 'app/src/main/cpp/**') }}
+          restore-keys: |
+            androidflow-deps-${{ runner.os }}-
+
+      - name: Install NDK, CMake and SDK platform
+        run: |
+          # sdkmanager reads licence prompts from stdin; `yes` gets SIGPIPE once sdkmanager exits, so ignore that.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;29.0.14206865" \
+            "cmake;3.31.6" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+      - name: Unit tests (:core)
+        run: ./gradlew --no-daemon :core:test
+
+      - name: Decode release keystore
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROIDFLOW_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROIDFLOW_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROIDFLOW_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROIDFLOW_KEY_PASSWORD }}
+        run: |
+          mkdir -p signing
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > signing/release.jks
+          {
+            echo "ANDROIDFLOW_STORE_FILE=signing/release.jks"
+            echo "ANDROIDFLOW_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "ANDROIDFLOW_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROIDFLOW_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Warn when building with the debug key
+        if: env.HAS_SIGNING_KEY != 'true' && github.ref_type == 'tag'
+        run: |
+          echo "::warning::ANDROIDFLOW_KEYSTORE_BASE64 is not set. This release APK is debug-signed and cannot update installs signed with the release key."
+
+      - name: Compute version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            VERSION_NAME="${REF_NAME#v}"
+          else
+            VERSION_NAME="0.1.${RUN_NUMBER}"
+          fi
+          echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Version name: ${VERSION_NAME}, version code: ${RUN_NUMBER}"
+
+      - name: Build release APK
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: >
+          ./gradlew --no-daemon assembleRelease
+          -Pabis=arm64-v8a
+          -PversionName="$VERSION_NAME"
+          -PversionCode="$VERSION_CODE"
+
+      - name: Name the APK
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          mkdir -p dist
+          mv app/build/outputs/apk/release/app-release.apk "dist/AndroidFlow-${VERSION_NAME}.apk"
+
+      - name: Remove keystore from runner
+        if: always()
+        run: rm -f signing/release.jks
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AndroidFlow-${{ steps.version.outputs.name }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AndroidFlow-*.apk
+          generate_release_notes: true
