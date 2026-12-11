@@ -11,3 +11,4 @@ captures/
 *.jks
 *.keystore
 .claude/worktrees/
+dist/
