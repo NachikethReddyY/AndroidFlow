@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AndroidFlow build plan</title>
+<meta name="claude:search" content="A build plan for AndroidFlow, an on-device voice-to-text app for Android with a floating microphone bubble. It shows the speech pipeline as a vertical signal chain, the local models chosen for each stage, permissions, delivery as an APK, milestones and open questions. Similar to a technical design document or project roadmap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: an engineering brief for one person reading on a phone; direct, confident, no filler.
+IDEA: a radio signal chain: sound enters at the top and passes through each stage to become typed text.
+PICTURE: the pipeline drawn as a vertical chain of stage blocks with a live waveform feeding it.
+COLOUR and TYPE: weather-chart navy ground, stage colours run blue to teal to yellow to red; Red Hat Display + Text.
+LAYOUT: single column on phones; chain beside summary above 900px; tables stack on narrow screens.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fc,#0b1433);--ink:light-dark(#0b1433,#eef1ff);--mut:light-dark(#4a5578,#a9b3d9);--card:light-dark(#ffffff,#121d45);--line:light-dark(#d9def0,#24306a);--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(32px,6vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3.6vw,34px);font-weight:800;margin-top:.2em}
+h3{font-size:19px;font-weight:600}
+p{max-width:68ch;margin:0 0 1em}
+.lede{font-size:17px;color:var(--mut)}
+.hero{background:#0b1433;color:#eef1ff}
+.hero .lede{color:#a9b3d9}
+.hero-grid{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.hero-grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0 0;padding:0;list-style:none}
+.facts li{background:#121d45;border-radius:12px;padding:12px 14px}
+.facts b{display:block;font:800 22px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.facts span{font-size:13px;color:#a9b3d9}
+.chain{display:flex;flex-direction:column;gap:0}
+.wave{height:64px;margin-bottom:6px}
+.wave svg{width:100%;height:100%}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:#121d45;border-radius:12px;padding:12px 14px;border-left:6px solid var(--k)}
+.st+.st{margin-top:18px;position:relative}
+.st+.st::before{content:"";position:absolute;left:36px;top:-18px;height:18px;border-left:2px dashed #4a5aa8}
+.st .n{font:800 15px/1 "Red Hat Display",sans-serif;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--k);color:#0b1433}
+.st b{display:block;font-weight:700}
+.st small{display:block;color:#a9b3d9;font-size:13px}
+.st em{font-style:normal;font-size:13px;color:#cfd6f5;white-space:nowrap;text-align:right}
+.st.opt{border-left-style:dashed;opacity:.85}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);scrollbar-width:none}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;padding:10px 12px;border-radius:999px;border:1px solid var(--line);min-height:44px;display:flex;align-items:center}
+.scroll a:focus-visible{outline:3px solid var(--c2)}
+@media(min-width:900px){.nav{position:sticky}}
+@media(max-width:899px){.nav{position:static}}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td.num{text-align:right;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--c2);color:#0b1433;white-space:nowrap}
+.tag.new{background:var(--c3)}.tag.off{background:var(--line);color:var(--ink)}
+.cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card p:last-child{margin:0}
+ol.steps{padding-left:1.2em;margin:0}ol.steps li{margin-bottom:.6em}
+.ms{display:grid;gap:12px}
+.m{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.m .w{font:800 15px/1.2 "Red Hat Display",sans-serif;color:var(--c1)}
+:root[data-theme=dark] .m .w{color:var(--c2)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .m .w{color:var(--c2)}}
+.m p{margin:.3em 0 0;color:var(--mut);font-size:15px}
+.done li{list-style:none;margin:0 0 .5em;padding-left:1.6em;position:relative}
+.done li::before{content:"✓";position:absolute;left:0;color:var(--c2);font-weight:800}
+.done{padding:0;margin:0}
+.q{background:var(--c3);color:#0b1433;border-radius:14px;padding:18px}
+.q ol{margin:0;padding-left:1.2em}.q li{margin-bottom:.5em}
+.mapr{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mapr:last-child{border:0}.mapr span:nth-child(2){color:var(--mut);text-align:center}
+.small{font-size:13px;color:var(--mut)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.92em}html{scroll-padding-top:72px}
+@media(prefers-reduced-motion:no-preference){.wave path{animation:w 2.4s ease-in-out infinite alternate}@keyframes w{to{transform:scaleY(.55)}}.wave path{transform-origin:center;transform-box:fill-box}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:700}.stack td:empty{display:none}.st em{display:none}.facts b{font-size:19px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band hero">
+<div class="wrap hero-grid">
+  <div>
+    <h1>AndroidFlow: tap the bubble, speak, and text appears. All on your phone.</h1>
+    <p class="lede">A Wispr Flow–style dictation app for Android 14 and later, built on the same pipeline as Ultra Mac's Dictation, with every model running on the phone. Gboard stays your keyboard; a floating mic bubble sits over any app.</p>
+    <ul class="facts">
+      <li><b>0 bytes</b><span>of audio or text leave the phone</span></li>
+      <li><b>≈ 40 MB</b><span>APK; models download once in the app</span></li>
+      <li><b>≈ 1.2–2.3 GB</b><span>of models, depending on the pack you pick</span></li>
+      <li><b>Android 14+</b><span>tuned for 16, works back to 14</span></li>
+    </ul>
+  </div>
+  <div class="chain" id="chain" aria-label="Speech pipeline, top to bottom"></div>
+</div>
+</header>
+
+<nav class="nav"><div class="scroll">
+  <a href="#ultramac">From Ultra Mac</a><a href="#models">Models</a><a href="#bubble">The bubble</a><a href="#app">App screens</a><a href="#ship">Getting the APK</a><a href="#milestones">Milestones</a><a href="#risks">Risks</a><a href="#ready">Ready now</a><a href="#questions">Your answers</a>
+</div></nav>
+
+<main>
+<section class="band" id="ultramac"><div class="wrap">
+  <h2>What carries over from Ultra Mac</h2>
+  <p>I read <code>Ultra-Mac/docs/DICTATION.md</code> and the 7,000 lines in <code>Sources/UltraMacCore/Dictation</code>. The pipeline design, the prompts and the safety rules port directly; only the Apple-only pieces need Android equivalents.</p>
+  <div class="card">
+    <div id="map"></div>
+  </div>
+  <h3 style="margin-top:24px">Rules kept exactly as they are on the Mac</h3>
+  <div class="cards">
+    <div class="card"><h3>Cleanup never loses text</h3><p>Errors, timeouts and guard rejections insert the rules-only version. A failed transcription keeps its audio for Retry.</p></div>
+    <div class="card"><h3>The guard</h3><p><code>CleanupGuard</code> refuses output that answers the question, adds text, drops most of it or rewrites too many words. Ported line for line to Kotlin with the same tests.</p></div>
+    <div class="card"><h3>Skip the model when it's clean</h3><p><code>CleanupNeed</code>: a short sentence with nothing to fix skips the LLM entirely. That made the Mac about 0.6 s faster per short dictation.</p></div>
+    <div class="card"><h3>Noise removal off by default</h3><p>Your Mac measurements showed full-strength filtering raising Parakeet's word errors from 3% to 79% on rumble. Same default here; it's a switch.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="models" style="background:var(--card)"><div class="wrap">
+  <h2>The four models (plus one optional)</h2>
+  <p>Sizes are the real file sizes on Hugging Face today. Two runtimes cover everything: <b>sherpa-onnx</b> for audio models and <b>llama.cpp</b> for the text models, both built for arm64 with the NDK.</p>
+  <table class="stack" id="mt"><thead><tr><th>Job</th><th>Model</th><th>Size</th><th>Runs on</th><th>Why this one</th></tr></thead><tbody></tbody></table>
+  <h3 style="margin-top:28px">Model packs you choose from on first launch</h3>
+  <table class="stack" id="pk"><thead><tr><th>Pack</th><th>Contents</th><th>Download</th><th>For</th></tr></thead><tbody></tbody></table>
+  <p class="small" style="margin-top:12px">The cleanup and reformatter models never sit in memory together: one loads, runs, and the next takes its place. Both unload after three idle minutes, as S1-mini does on the Mac.</p>
+</div></section>
+
+<section class="band" id="bubble"><div class="wrap">
+  <h2>How the floating bubble works with Gboard</h2>
+  <p>Android doesn't let one app type into another, except through an <b>Accessibility service</b>. That is the same route Wispr Flow and similar Android apps take, and it gives us both pieces with one permission: the bubble is drawn as an accessibility overlay (no separate "draw over apps" grant), and the finished text is put into whichever field has focus.</p>
+  <div class="cards">
+    <div class="card"><h3>1 · Tap a text field</h3><p>The bubble fades in at the screen edge whenever an editable field is focused, beside Gboard. It hides in password fields. You can drag it anywhere; it remembers.</p></div>
+    <div class="card"><h3>2 · Tap to talk, tap to stop</h3><p>Tap starts recording with a pulsing ring and live level. Long-press is hold-to-talk. A foreground service of type <code>microphone</code> keeps Android 14+'s rules happy.</p></div>
+    <div class="card"><h3>3 · Text lands where you were</h3><p>The text is inserted at the cursor (paste action, falling back to setting the field's text). If the field changed or refuses, you get a card with Copy, as on the Mac.</p></div>
+  </div>
+  <h3 style="margin-top:24px">One-time setup on your phone</h3>
+  <ol class="steps">
+    <li>Install the APK (allow "Install unknown apps" for your browser or Files).</li>
+    <li>Android 13+ blocks Accessibility for sideloaded apps at first. Open <b>Settings → Apps → AndroidFlow → ⋮ → Allow restricted settings</b>. The app's setup checklist takes you straight there.</li>
+    <li>Turn on <b>AndroidFlow</b> under <b>Settings → Accessibility</b>, allow the microphone and notifications.</li>
+    <li>Pick a model pack; it downloads over Wi-Fi with a SHA-256 check, then the app works offline for good.</li>
+  </ol>
+  <p class="small">Also included: a Quick Settings tile to start dictation, and an in-app scratchpad for when you just want text to copy.</p>
+</div></section>
+
+<section class="band" id="app" style="background:var(--card)"><div class="wrap">
+  <h2>App screens</h2>
+  <div class="cards">
+    <div class="card"><h3>Setup checklist</h3><p>Each permission and the model download, with a button that opens the right settings page. Mirrors the Mac's Overview list.</p></div>
+    <div class="card"><h3>Styles</h3><p>Natural, Message, Very casual, Formal, Email, Notes, Code; plus per-app rules (WhatsApp gets Message, Gmail gets Email).</p></div>
+    <div class="card"><h3>History</h3><p>Three days of text, raw and cleaned side by side, Retry for failed recordings, daily word counts kept longer.</p></div>
+    <div class="card"><h3>Dictionary &amp; snippets</h3><p>Your terms and names, CSV import/export (<code>term,heard_as</code>), spoken symbols and "new line", "scratch that".</p></div>
+    <div class="card"><h3>Models</h3><p>Pack switcher, storage used, a benchmark button that times each stage on your phone.</p></div>
+    <div class="card"><h3>Bubble</h3><p>Size, side, auto-hide, haptics, tap vs hold, and an optional sound on start and stop.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="ship"><div class="wrap">
+  <h2>Getting the APK onto your phone</h2>
+  <ol class="steps">
+    <li>Code lives in <code>NachikethReddyY/AndroidFlow</code> (Kotlin, Jetpack Compose, C++ bridge for llama.cpp).</li>
+    <li>A GitHub Actions workflow builds a <b>signed release APK</b> on every push and attaches it to a GitHub Release.</li>
+    <li>You open the Releases page on your phone, tap <code>AndroidFlow-x.y.apk</code>, install. Updates install over the top because the signing key stays the same.</li>
+  </ol>
+  <p><b>You don't need to send me any passwords.</b> This session already has push access to AndroidFlow. I'll generate the signing key here and store it as an encrypted repository secret; never paste credentials into chat.</p>
+  <p class="small">Models aren't packed into the APK: a 2 GB APK would be slow to install and every update would re-download them. They live in the app's private storage after the first download.</p>
+</div></section>
+
+<section class="band" id="milestones" style="background:var(--card)"><div class="wrap">
+  <h2>Milestones</h2>
+  <div class="ms" id="ms"></div>
+</div></section>
+
+<section class="band" id="risks"><div class="wrap">
+  <h2>Risks and how they're handled</h2>
+  <table class="stack" id="rk"><thead><tr><th>Risk</th><th>What I'll do</th></tr></thead><tbody></tbody></table>
+</div></section>
+
+<section class="band" id="ready" style="background:var(--card)"><div class="wrap">
+  <h2>Development environment: ready</h2>
+  <ul class="done" id="done"></ul>
+</div></section>
+
+<section class="band" id="questions"><div class="wrap">
+  <div class="q">
+    <h2>Three answers and I start building</h2>
+    <ol>
+      <li><b>Which phone?</b> Model and RAM (Settings → About phone). It decides the default pack and whether Gemini Nano is available.</li>
+      <li><b>Languages?</b> English only, or others too? S1-mini cleans English only; other languages go straight to the reformatter.</li>
+      <li><b>Pack size OK?</b> Balanced is about 1.2 GB once. Fine, or should Lite be the default?</li>
+    </ol>
+  </div>
+  <p class="small" style="margin-top:16px">Plan dated 11 December 2026. Timings in this plan are targets, not measurements; the Models screen will measure them on your phone.</p>
+</div></section>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stages=[
+ ['#3b4fd8','Microphone','16 kHz mono, in memory, bubble tap','~50 ms',0],
+ ['#4f7fe0','Noise removal','GTCRN · off by default','0.5 MB',1],
+ ['#4fc1c6','Silence trim','Silero VAD v5','2 MB',0],
+ ['#7fd3b0','Speech to text','Parakeet TDT 0.6B v3','670 MB',0],
+ ['#c9e07a','Rules','commands, fillers, spoken symbols','instant',0],
+ ['#f7e463','Cleanup','S1-mini by Superwhisper','484 MB',0],
+ ['#f2a144','Reformatter','Qwen3 1.7B or Gemini Nano','1.1 GB',0],
+ ['#e8452c','Guard → insert','reject inventions, type into field','instant',0]];
+const wave=`<div class="wave" aria-hidden="true"><svg viewBox="0 0 300 64" preserveAspectRatio="none">${Array.from({length:60},(_,i)=>{const h=6+Math.abs(Math.sin(i*.55)*Math.cos(i*.21))*50;return `<path d="M${i*5+2} ${32-h/2}v${h}" stroke="#4fc1c6" stroke-width="3" stroke-linecap="round" style="animation-delay:${(i%9)*.12}s"/>`}).join('')}</svg></div>`;
+document.getElementById('chain').innerHTML=wave+stages.map((s,i)=>`<div class="st${s[4]?' opt':''}" style="--k:${s[0]}"><span class="n">${i+1}</span><span><b>${esc(s[1])}</b><small>${esc(s[2])}</small></span><em>${esc(s[3])}</em></div>`).join('');
+
+const map=[['Core Audio recorder','AudioRecord in a mic foreground service'],['fn / 🌐 key tap','Floating bubble + Quick Settings tile'],['Parakeet via FluidAudio','Parakeet via sherpa-onnx (same model family)'],['Silero via FluidAudio','Silero via sherpa-onnx'],['LocalVQE noise removal','GTCRN speech enhancement'],['S1-mini via llama.cpp','S1-mini via llama.cpp (same file, same prompt)'],['Apple Foundation Models','Gemini Nano (if your phone has it) or Qwen3 1.7B'],['Accessibility paste','Accessibility paste / set-text'],['Keychain, App Support','Android Keystore, app-private storage']];
+document.getElementById('map').innerHTML=map.map(r=>`<div class="mapr"><span>${esc(r[0])}</span><span>→</span><span><b>${esc(r[1])}</b></span></div>`).join('');
+
+const models=[
+ ['Silencer (VAD)','Silero VAD v5','2 MB','sherpa-onnx','Same detector as the Mac, threshold 0.4. Trims silence so the recogniser and LLMs see less audio; keeps a quarter second of lead-in.'],
+ ['Noise removal (optional)','GTCRN','0.5 MB','sherpa-onnx','Tiny real-time enhancer. Off by default, with a "gentle" mix like the Mac setting.'],
+ ['Transcription','NVIDIA Parakeet TDT 0.6B v3, int8','670 MB','sherpa-onnx, 4 big cores','The model Ultra Mac uses. Punctuates and capitalises, 25 European languages, fast on recent Snapdragon and Tensor chips.'],
+ ['Transcription, Lite','Moonshine Base (English), int8','286 MB','sherpa-onnx','For phones with 6 GB RAM or less. English only, quicker, a little less accurate.'],
+ ['Cleanup','S1-mini by Superwhisper, Q4_K_M','484 MB','llama.cpp','Exactly the file and control-line prompt from Ultra Mac: removes fillers, fixes self-corrections, punctuates. 0.6B, so quick.'],
+ ['Reformatter','Qwen3 1.7B Instruct, Q4_K_M','1.1 GB','llama.cpp','Does what Apple’s model does on the Mac: email layout, lists, per-app style, "edit selection by voice". Uses the Mac’s CleanupPrompt examples as earlier chat turns.'],
+ ['Reformatter, built-in','Gemini Nano','0 MB extra','ML Kit GenAI, on device','Used automatically on phones that ship it (recent Pixels, Galaxy S25 and later). Still fully local.']];
+document.querySelector('#mt tbody').innerHTML=models.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('');
+
+const packs=[['Lite','Silero + Moonshine Base + S1-mini','≈ 0.8 GB','6 GB RAM phones, English'],['Balanced (default)','Silero + Parakeet v3 + S1-mini + Gemini Nano or rules','≈ 1.2 GB','Most phones from 2023 on'],['Max','Balanced + Qwen3 1.7B reformatter','≈ 2.3 GB','12 GB RAM flagships']];
+document.querySelector('#pk tbody').innerHTML=packs.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td class="num">${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+
+const ms=[['M1','Skeleton that installs','Compose app, setup checklist, signing, GitHub Actions release. You install it and see the checklist.'],['M2','Hear and transcribe','Mic service, Silero, Parakeet via sherpa-onnx, model downloader with checksums. In-app scratchpad shows your words.'],['M3','The bubble','Accessibility overlay bubble over Gboard, tap and hold modes, insert into any field, Copy card fallback.'],['M4','Clean and format','llama.cpp bridge, S1-mini, reformatter, Gemini Nano path, CleanupNeed and CleanupGuard ported with their tests.'],['M5','Make it yours','Styles and per-app rules, dictionary, snippets, spoken symbols, history and Retry, benchmark screen.'],['M6','Polish','Speed pass on your phone, battery check, Android 14 / 15 / 16 testing in emulators, v1.0 release.']];
+document.getElementById('ms').innerHTML=ms.map(m=>`<div class="m"><span class="w">${esc(m[0])}</span><div><b>${esc(m[1])}</b><p>${esc(m[2])}</p></div></div>`).join('');
+
+const risks=[['Slow on mid-range phones','Packs by RAM, CleanupNeed skips the LLM for clean short sentences, models stay warm for three minutes, int8/Q4 quantisation.'],['Memory pressure','Never load cleanup and reformatter together; unload on Android’s trim-memory signal; Lite pack for 6 GB phones.'],['Some apps refuse inserted text','Try paste, then set-text, then show a Copy card. Never insert into a password field.'],['Android 14+ background mic rules','Recording always starts from your tap on the bubble, inside a microphone-type foreground service with a visible notification.'],['Sideloaded Accessibility blocked','The checklist walks through "Allow restricted settings" with a direct button.'],['Model licences','Parakeet CC-BY-4.0 and Qwen3 Apache-2.0 credited in About; S1-mini always named "S1-mini by Superwhisper" as its licence requires.'],['I can’t test on your actual phone','Emulator tests for Android 14, 15 and 16 here; the in-app benchmark and a "share debug log" button for anything I can’t see.']];
+document.querySelector('#rk tbody').innerHTML=risks.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td></tr>`).join('');
+
+const done=['Android SDK command-line tools, platform 36 (Android 16), build-tools 36, NDK 29, CMake 3.31, Java 21, Gradle 8.14','A test APK built successfully here, so the full toolchain works','Ultra-Mac cloned and its Dictation module read (pipeline, prompts, guard, VAD and S1-mini settings)','Confirmed this machine can download from Google Maven, Hugging Face and GitHub releases (sherpa-onnx, models)','Working branch ready on NachikethReddyY/AndroidFlow'];
+document.getElementById('done').innerHTML=done.map(d=>`<li>${esc(d)}</li>`).join('');
+}
+</script>
+</body>
+</html>
