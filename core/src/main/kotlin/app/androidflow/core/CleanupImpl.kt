@@ -4,7 +4,7 @@ internal object CleanupNeedImpl {
     val plainStyles = setOf("natural", "message", "very-casual")
 
     private val cues = Regex(
-        """\b(actually|wait|i mean|sorry|rather|instead|scratch|um+|uh+|erm+|hmm+|you know|yeah|yep|yup|basically|kind of|sort of|i guess|over here|first(?:ly)?|second(?:ly)?|third(?:ly)?|number (?:one|two|three)|bullet|dot|slash|underscore|hashtag|comma|period|full stop|question mark|new (?:line|paragraph)|capital|quote|emoji)\b|,\s*like\s*,|\b(\w+)\s+\2\b""",
+        """\b(actually|wait|i mean|sorry|rather|instead|scratch|um+|uh+|erm+|hmm+|you know|yeah|yep|yup|basically|kind of|sort of|i guess|over here|first(?:ly)?|second(?:ly)?|third(?:ly)?|number (?:one|two|three)|bullet|dot|slash|underscore|hashtag|comma|period|full stop|question mark|new (?:line|paragraph)|capital|quote|emoji|literally|okay so|so yeah|hum|no no)\b|,\s*like\s*,|\blike\b(?!\s+(?:to|it|that|this|them|him|her|you|me)\b)|\bat\s+[\w-]+\.(?:com|net|org|io|co|in|me|dev|app|ai|uk|edu)\b|\b(\w+)\s+\2\b""",
         RegexOption.IGNORE_CASE,
     )
 

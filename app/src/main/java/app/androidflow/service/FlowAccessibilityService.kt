@@ -108,10 +108,29 @@ class FlowAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         when (event.eventType) {
-            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> onTextChanged(event)
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> { trackCursor(event); onTextChanged(event) }
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> trackCursor(event)
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> evaluate()
+        }
+    }
+
+    /** Last cursor position the focused field reported through events (more reliable than node selection). */
+    private var tracked: TextInserter.Tracked? = null
+
+    private fun trackCursor(event: AccessibilityEvent) {
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg == packageName) return
+        val len = event.text?.firstOrNull()?.length ?: event.itemCount.takeIf { it >= 0 } ?: return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED ->
+                if (event.fromIndex >= 0) tracked = TextInserter.Tracked(pkg, event.fromIndex, event.toIndex.coerceAtLeast(event.fromIndex), len)
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ->
+                if (event.fromIndex >= 0) {
+                    val c = event.fromIndex + event.addedCount
+                    tracked = TextInserter.Tracked(pkg, c, c, len)
+                }
         }
     }
 
@@ -316,7 +335,10 @@ class FlowAccessibilityService : AccessibilityService() {
     private suspend fun insert(node: AccessibilityNodeInfo, text: String): Inserted? {
         node.refresh()
         val old = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
-        val r = TextInserter.compute(old, node.textSelectionStart, node.textSelectionEnd, text)
+        val (selStart, selEnd) = TextInserter.chooseSelection(
+            old, node.packageName?.toString(), node.textSelectionStart, node.textSelectionEnd, tracked,
+        )
+        val r = TextInserter.compute(old, selStart, selEnd, text)
         val piece = r.text.substring(r.insertStart, r.insertEnd)
         val setArgs = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, r.text) }
         if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, setArgs)) {

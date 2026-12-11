@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -127,16 +128,19 @@ class EngineHub(context: Context) {
             _status.value = EngineStatus.Loading(if (kind == ModelKind.CLEANUP) "cleanup model" else "formatting model")
             val spec = ModelCatalog.byId(id)!!
             val file = graph.models.dirFor(id).resolve(spec.files.first().name)
-            val m = withContext(Dispatchers.Default) { LlamaModel.load(file, 2048, threads) }
-            llms[kind] = id to m
-            m
+            // Never let a pipeline timeout interrupt a load: the model would be loaded but lost.
+            withContext(NonCancellable + Dispatchers.Default) {
+                val m = LlamaModel.load(file, 2048, threads)
+                llms[kind] = id to m
+                m
+            }
         }
     }
 
-    private suspend fun releaseLlm(kind: ModelKind) = mutex.withLock {
+    private suspend fun releaseLlm(kind: ModelKind) = withContext(NonCancellable) { mutex.withLock {
         llms.remove(kind)?.let { runCatching { it.second.close() } }
         Unit
-    }
+    } }
 
     /** Loads the model on first use and, when memory is tight, closes it right after the pass. */
     private inner class LazyRefiner(val kind: ModelKind, val id: String, val keepWarm: Boolean) : Refiner {
@@ -204,7 +208,14 @@ class EngineHub(context: Context) {
                 val speechMs = (System.nanoTime() - t1) / 1_000_000
                 val (cleanup, reformat) = refinersFor(c, s)
                 val style = Styles.byId(styleId, s.customStyles)
-                val result = DictationPipeline(cleanup, reformat).process(raw, style, graph.vocabulary.vocabulary())
+                // Load the cleanup model before the pipeline's clock starts, so the time limit covers only
+                // the model's own work. The limit grows with the length of what was said.
+                if (cleanup != null) llmId(c, ModelKind.CLEANUP, s.cleanupEnabled)?.let { id ->
+                    runCatching { acquireLlm(ModelKind.CLEANUP, id) }
+                }
+                val words = raw.split(Regex("\\s+")).count { it.isNotBlank() }
+                val timeoutMs = (10_000L + 300L * words).coerceAtMost(60_000L)
+                val result = DictationPipeline(cleanup, reformat, timeoutMs).process(raw, style, graph.vocabulary.vocabulary())
                 _status.value = EngineStatus.Ready
                 scheduleRelease(s.keepWarmMinutes)
                 result.copy(timingsMs = result.timingsMs + mapOf("denoise+vad" to frontMs, "speech" to speechMs))

@@ -115,7 +115,6 @@ object S1MiniPrompt {
     fun controlLine(style: DictationStyle): String {
         val styling = when (style.id) {
             "very-casual" -> "casual"
-            "message" -> "semi-casual"
             "formal" -> "formal"
             else -> "semi-formal"
         }

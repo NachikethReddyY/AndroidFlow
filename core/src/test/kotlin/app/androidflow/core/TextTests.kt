@@ -139,7 +139,7 @@ class StylesTest {
         assertEquals("code", AppRules.styleIdFor("com.whatsapp", listOf(AppRule("com.whatsapp", "code")), "natural"))
     }
     @Test fun s1ControlLine() {
-        assertEquals("[Styling: semi-casual] [Structure: prose] [Context: general]", S1MiniPrompt.controlLine(Styles.MESSAGE))
+        assertEquals("[Styling: semi-formal] [Structure: prose] [Context: general]", S1MiniPrompt.controlLine(Styles.MESSAGE))
         assertEquals("[Styling: semi-formal] [Structure: lists] [Context: general]", S1MiniPrompt.controlLine(Styles.NOTES))
         assertEquals("[Styling: semi-formal] [Structure: prose] [Context: email]", S1MiniPrompt.controlLine(Styles.EMAIL))
     }

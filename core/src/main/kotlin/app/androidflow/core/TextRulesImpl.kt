@@ -5,9 +5,9 @@ internal object TextRulesImpl {
     private val OPTS = setOf(RegexOption.IGNORE_CASE)
     private fun re(p: String) = Regex(p, OPTS)
 
-    private const val SOUND = "(?:um+|uh+|uhm+|erm+|hmm+)"
+    private const val SOUND = "(?:um+|uh+|uhm+|erm+|hmm+|hm+|hum|mm+|mhm+|ah+|er+)"
     private val fillerWrapped = re("""\b(and|but|or|so|that|the|to|should|is),[ \t]+$SOUND,(?=[ \t])""")
-    private val fillerPlain = re("""(?<![\p{L}\p{N}'-])$SOUND(?![\p{L}\p{N}'-])[,.…]?""")
+    private val fillerPlain = re("""(?<![\p{L}\p{N}'-])$SOUND(?![\p{L}\p{N}'-])[,…]?""")
     private val doubled = re("""\b(the|a|an|and|to|of|we|my)(?:[ \t]+\1\b)+""")
 
     fun removeFillers(text: String): String {
@@ -26,6 +26,10 @@ internal object TextRulesImpl {
             lb,
         )
     }
+    /** Mid-sentence "new line" / "new paragraph" (Parakeet rarely punctuates around them), except "a new line of …". */
+    private val midBreaks = listOf("new paragraph" to "\n\n", "new line" to "\n").map { (phrase, lb) ->
+        re("""[ \t,]*(?<![\p{L}])(?<!\b(?:a|the|this|that|our|my|your|their|another|one) )$phrase(?![\p{L}])(?![ \t]+of\b)[.,;:]?[ \t]*""") to lb
+    }
     private val commaBeforeBreak = Regex("[,;:](?=\n)")
 
     fun applySpokenCommands(text: String): String {
@@ -40,6 +44,7 @@ internal object TextRulesImpl {
             result = before.replace(result) { m -> m.groupValues[1] + lb }
             result = after.replace(result) { lb }
         }
+        for ((mid, lb) in midBreaks) result = mid.replace(result) { lb }
         if (result == text) return text
         result = commaBeforeBreak.replace(result, "")
         return tidy(result, capitalize = true)
@@ -49,6 +54,8 @@ internal object TextRulesImpl {
     private val spaceBeforePunct = Regex(" +(?=[,.!?;:])")
     private val repeatedPunct = Regex("([,;:])(?:[ ]*[,;:])+")
     private val stopThenComma = Regex("([.!?])[ ]*,")
+    /** "restaurant question mark?" → "restaurant??" → "restaurant?"; a spoken ? or ! wins over a full stop. */
+    private val endMarks = Regex("[.!?](?:[ ]*[.!?])+")
     private val leadingPunct = Regex("(?m)^[ ]*[,;:.][ ]*")
     private val lineEdges = Regex("(?m)^[ ]+|[ ]+$")
 
@@ -57,6 +64,7 @@ internal object TextRulesImpl {
         r = spaceBeforePunct.replace(r, "")
         r = repeatedPunct.replace(r, "$1")
         r = stopThenComma.replace(r, "$1")
+        r = endMarks.replace(r) { m -> val v = m.value.filter { it != ' ' }; if (v.all { it == '.' } && v.length == 3) v else v.firstOrNull { it == '?' || it == '!' }?.toString() ?: "." }
         r = leadingPunct.replace(r, "")
         r = lineEdges.replace(r, "")
         r = r.trim()
