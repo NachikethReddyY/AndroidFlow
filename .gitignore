@@ -10,3 +10,4 @@ captures/
 /signing/
 *.jks
 *.keystore
+.claude/worktrees/
